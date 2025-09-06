@@ -1,0 +1,69 @@
+function control
+    % Access global Quad structure
+    global Quad;
+
+    % Desired angles (hover condition)
+    phi_des   = 0;   % Roll
+    theta_des = 0;   % Pitch
+    psi_des   = 0;   % Yaw
+
+    %% PID Gains (tune as needed)
+    % Roll PID (phi)
+    Kp_phi =1;
+    Ki_phi =0.1;
+    Kd_phi = 0.5;
+
+    % Pitch PID (theta)
+    Kp_theta =1;
+    Ki_theta = 0.2;
+    Kd_theta = 0.6;
+
+    % Yaw PID (psi)
+    Kp_psi =2;
+    Ki_psi = 0;%0.3;
+    Kd_psi = 0;%0.8;
+
+    %% Initialize integrators and prev errors if first run
+    if ~isfield(Quad, 'phi_error_int')
+        Quad.phi_error_int = 0;
+        Quad.theta_error_int = 0;
+        Quad.psi_error_int = 0;
+
+        Quad.phi_error_prev = 0;
+        Quad.theta_error_prev = 0;
+        Quad.psi_error_prev = 0;
+    end
+
+    %% Compute errors
+    error_phi   = phi_des   - Quad.phi;
+    error_theta = theta_des - Quad.theta;
+    error_psi   = psi_des   - Quad.psi;
+
+    %% Integrate error
+    Quad.phi_error_int   = Quad.phi_error_int   + error_phi   * Quad.Ts;
+    Quad.theta_error_int = Quad.theta_error_int + error_theta * Quad.Ts;
+    Quad.psi_error_int   = Quad.psi_error_int   + error_psi   * Quad.Ts;
+
+    %% Derivative (based on angle rate)
+    d_phi   = (error_phi   - Quad.phi_error_prev)   / Quad.Ts;
+    d_theta = (error_theta - Quad.theta_error_prev) / Quad.Ts;
+    d_psi   = (error_psi   - Quad.psi_error_prev)   / Quad.Ts;
+
+    %% PID Output → Torques U2, U3, U4
+    Quad.U2 = Kp_phi   * error_phi   + Ki_phi   * Quad.phi_error_int   + Kd_phi   * d_phi;
+    if abs(Quad.U2)>= Quad.U2_max
+        Quad.U2=Quad.U2_max;
+    end
+    Quad.U3 = Kp_theta * error_theta + Ki_theta * Quad.theta_error_int + Kd_theta * d_theta;
+    if abs(Quad.U3)>= Quad.U3_max
+        Quad.U3=Quad.U3_max;
+    end
+    Quad.U4 = Kp_psi   * error_psi   + Ki_psi   * Quad.psi_error_int   + Kd_psi   * d_psi;
+    if abs(Quad.U4)>= Quad.U4_max
+          Quad.U4=Quad.U4_max;
+    end
+    %% Save previous errors
+    Quad.phi_error_prev = error_phi;
+    Quad.theta_error_prev = error_theta;
+    Quad.psi_error_prev = error_psi;
+end
